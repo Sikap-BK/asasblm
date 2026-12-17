@@ -270,6 +270,8 @@ Pages.cetak = {
         <label class="fld"><span>Mulai cetak dari kotak ke-</span><select class="in" data-ch="ckMulai">${opts(Array.from({ length: per }, (_, i) => [i + 1, i + 1 === 1 ? '1 (kertas baru)' : String(i + 1)]), Ck.mulai)}</select><small>Pakai kertas kartu yang sebagian sudah terpakai: kotak sebelumnya dibiarkan kosong. Urutan kotak dari kiri ke kanan, lalu ke bawah.</small></label>`; })() : ''}
         ${sel('Urutan cetak', 'urut', [['no', 'Nomor ujian'], ['kelas', 'Kelas, lalu nama']], Ck.urut, 'data-ch="ckSet"')}`;
       info = `<b>${n}</b> kartu · <b>${Math.ceil(ckSlot(list, per).length / per) * (n ? 1 : 0)}</b> lembar ${t.kertas}` + (!DB.peserta.length && n ? '<div class="note wa" style="margin-top:10px">' + ic('alert') + '<span>Peserta belum dibagi ke ruang — kartu akan tercetak tanpa nomor ujian.</span></div>' : '');
+    } else if (tab === 'label') {
+      const r = lbOpsiHTML(); opsi = r.opsi; info = r.info; n = r.n;
     } else if (tab === 'rapor') {
       const list = ckTerima(), W = waliData(), kosong = list.filter(k => !(W[k] || {}).nama); n = list.length;
       opsi = `<div class="fld"><span>Ukuran kertas</span><span class="seg">${['A4', 'F4'].map(k => `<button class="${Ck.kertas === k ? 'on' : ''}" data-act="ckKertas" data-v="${k}">${k}</button>`).join('')}</span></div>
@@ -316,12 +318,12 @@ Pages.cetak = {
     }
     el.innerHTML = `
       <div class="ph"><div><h1>Cetak Dokumen</h1><p>Pilih dokumen dan cakupannya. Di dialog cetak, pilih printer atau <b>Simpan sebagai PDF</b>, skala 100%, dan matikan "Header dan footer".</p></div></div>
-      <div class="tabs">${[['kartu', 'Kartu Sumatif'], ['terima', 'Daftar Terima Kartu'], ['rapor', 'Tanda Terima Rapor'], ['hadir', 'Daftar Hadir'], ['berita', 'Berita Acara']].map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-act="ckTab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>
+      <div class="tabs">${[['kartu', 'Kartu Sumatif'], ['terima', 'Daftar Terima Kartu'], ['rapor', 'Tanda Terima Rapor'], ['label', 'Label Sampul Rapor'], ['hadir', 'Daftar Hadir'], ['berita', 'Berita Acara']].map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-act="ckTab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>
       <div class="g g-12" style="align-items:start"><div class="card">${opsi}
           <div style="padding:12px 0;border-top:1px solid var(--bd);margin-top:4px">${info}</div>
           <button class="btn pri" style="width:100%" data-act="ckCetak" ${n ? '' : 'disabled'}>${ic('printer')} Cetak / Simpan PDF</button></div>
         <div class="card"><div class="ch"><h3>Pratinjau</h3><span class="mu">halaman pertama</span></div><div class="pv"><div class="pv-paper" id="ck-pv"></div></div></div></div>`;
-    ckPreview(); ckDaftarPilih();
+    ckPreview(); ckDaftarPilih(); lbDaftarPilih();
   }
 };
 function ckPreview() {
@@ -331,6 +333,8 @@ function ckPreview() {
     p.style.cssText = `width:${d.pw}mm;height:${d.ph}mm;padding:${t.L.margin}mm`;
     const isi = () => { p.innerHTML = semua.length ? lembarKartu(t, slot) : emptyBox(Ck.scope === 'pilih' ? 'Belum ada siswa dipilih' : 'Tidak ada siswa pada cakupan ini', Ck.scope === 'pilih' ? 'Cari lalu centang siswa yang kartunya akan dicetak ulang.' : ''); cetakFit(); };
     isi(); if (t.L.showFoto) Foto.ensure(list).then(() => { if (p.isConnected && Ck.tab === 'kartu') isi(); });
+  } else if (Ck.tab === 'label') {
+    lbPreview(p);
   } else if (Ck.tab === 'rapor') {
     const [pw, ph] = PAPER[Ck.kertas], k = ckTerima()[0];
     p.style.cssText = `width:${pw}mm;min-height:${ph}mm;padding:${DOC_MARGIN}`;
@@ -375,6 +379,7 @@ Act.ckPengawas = t => { Ck.nPengawas = +t.dataset.v; ckSimpan(); rerender(); };
 On.ckKepsek = t => { Ck.baKepsek = t.checked; ckSimpan(); rerender(); };
 On.ckSet = t => { Ck[t.name] = t.value; if (t.name === 'tgl') Ck.mapel = ''; rerender(); };
 Act.ckCetak = async t => {
+  if (Ck.tab === 'label') { lbCetak(); return; }
   if (Ck.tab === 'rapor') { printDoc(ckTerima().map(k => pasHalaman(raporHTML(k), Ck.kertas)), Ck.kertas, DOC_MARGIN); return; }
   if (Ck.tab === 'terima') { printDoc(ckTerima().map(k => pasHalaman(terimaHTML(k), Ck.kertas)), Ck.kertas, DOC_MARGIN); return; }
   if (Ck.tab !== 'kartu') { const list = ckSesi(); printDoc(list.map(x => pasHalaman((Ck.tab === 'hadir' ? daftarHadirHTML : beritaAcaraHTML)(x), Ck.kertas)), Ck.kertas, DOC_MARGIN); return; }
