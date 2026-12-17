@@ -4,15 +4,15 @@
    "Simpan sebagai PDF" tersedia di dialog yang sama.
    ============================================================ */
 'use strict';
-const Ck = { tab: 'kartu', tpl: '', scope: 'semua', kelas: '', ruang: '', urut: 'no', kertas: 'A4', tgl: '', mapel: '', fr: '', nPengawas: 1, baKepsek: true, sebutan: 'Wali Kelas', tkKelas: '', pilih: new Set(), cari: '', mulai: 1, baTgl: 'jadwal', baThn: 'auto', baThnIsi: '', baHuruf: false,
+const Ck = { tab: 'kartu', tpl: '', scope: 'semua', kelas: '', ruang: '', urut: 'no', kertas: 'A4', tgl: '', mapel: '', fr: '', nPengawas: 1, baKepsek: true, rpKepsek: true, sebutan: 'Wali Kelas', tkKelas: '', pilih: new Set(), cari: '', mulai: 1, baTgl: 'jadwal', baThn: 'auto', baThnIsi: '', baHuruf: false,
   baTtd: 'sesuai', baTempat: null, baTtdIsi: '', baRuang: 'auto', baRuangIsi: '', baJml: 'auto', baJmlIsi: '', _muat: false };
 /** Pilihan cetak (kertas, jumlah pengawas, tanda tangan kepsek) diingat di pengaturan. */
-function ckMuat() { if (Ck._muat) return; Ck._muat = true; const c = DB.set.cetak || {}; if (PAPER[c.kertas]) Ck.kertas = c.kertas; if (c.nPengawas) Ck.nPengawas = +c.nPengawas === 2 ? 2 : 1; if (c.baKepsek != null) Ck.baKepsek = !!c.baKepsek; if (c.sebutan === 'Guru Kelas') Ck.sebutan = c.sebutan;
+function ckMuat() { if (Ck._muat) return; Ck._muat = true; const c = DB.set.cetak || {}; if (PAPER[c.kertas]) Ck.kertas = c.kertas; if (c.nPengawas) Ck.nPengawas = +c.nPengawas === 2 ? 2 : 1; if (c.baKepsek != null) Ck.baKepsek = !!c.baKepsek; if (c.rpKepsek != null) Ck.rpKepsek = !!c.rpKepsek; if (c.sebutan === 'Guru Kelas') Ck.sebutan = c.sebutan;
   if (c.baTgl === 'kosong') Ck.baTgl = 'kosong'; if (c.baThn === 'manual') Ck.baThn = 'manual'; if (c.baThnIsi) Ck.baThnIsi = String(c.baThnIsi); Ck.baHuruf = !!c.baHuruf;
   if (c.baTtd === 'manual') Ck.baTtd = 'manual'; if (c.baTempat != null) Ck.baTempat = String(c.baTempat); Ck.baTtdIsi = String(c.baTtdIsi || '');
   if (/^(kosong|manual)$/.test(c.baRuang)) Ck.baRuang = c.baRuang; Ck.baRuangIsi = String(c.baRuangIsi || '');
   if (/^(kosong|manual)$/.test(c.baJml)) Ck.baJml = c.baJml; Ck.baJmlIsi = String(c.baJmlIsi || ''); }
-const ckSimpan = () => Data.set({ cetak: { kertas: Ck.kertas, nPengawas: Ck.nPengawas, baKepsek: Ck.baKepsek, sebutan: Ck.sebutan, baTgl: Ck.baTgl, baThn: Ck.baThn, baThnIsi: Ck.baThnIsi, baHuruf: Ck.baHuruf,
+const ckSimpan = () => Data.set({ cetak: { kertas: Ck.kertas, nPengawas: Ck.nPengawas, baKepsek: Ck.baKepsek, rpKepsek: Ck.rpKepsek, sebutan: Ck.sebutan, baTgl: Ck.baTgl, baThn: Ck.baThn, baThnIsi: Ck.baThnIsi, baHuruf: Ck.baHuruf,
   baTtd: Ck.baTtd, baTempat: Ck.baTempat, baTtdIsi: Ck.baTtdIsi, baRuang: Ck.baRuang, baRuangIsi: Ck.baRuangIsi, baJml: Ck.baJml, baJmlIsi: Ck.baJmlIsi } });
 /** Angka → huruf (terbilang), untuk tanggal & tahun pada berita acara. */
 function terbilang(n) {
@@ -197,6 +197,22 @@ Act.sisCetakUlang = t => {
 /* ================= DAFTAR TERIMA KARTU (per kelas) ================= */
 const waliData = () => DB.set.wali || {};
 const idOrang = w => w && w.jenis && w.no ? w.jenis + '. ' + w.no : '';
+/* ================= DAFTAR TANDA TERIMA RAPOR (per kelas) ================= */
+function raporHTML(kelas) {
+  const s = DB.set, w = waliData()[kelas] || {}, sebut = Ck.sebutan, ph = PAPER[Ck.kertas][1];
+  const list = DB.siswa.filter(x => x.kelas === kelas).sort((a, b) => nat(a.nama, b.nama));
+  const tinggi = r1(clamp((ph - 182) / Math.max(list.length, 1), 6.2, 11));   // tinggi baris menyesuaikan jumlah siswa
+  // Kepala sekolah hanya nama & nomor (ditandatangani basah) — sama seperti berita acara.
+  const kepsek = `<div>Mengetahui,<br>Kepala Sekolah,<div class="sp"></div>${namaTtd(s.kepsek)}${idKepsek() ? '<br>' + esc(idKepsek()) : ''}</div>`;
+  const wali = `<div>${esc(s.titimangsa || titik(40))}<br>${sebut} ${esc(kelas)},<div class="sp"></div>${namaTtd(w.nama)}${idOrang(w) ? '<br>' + esc(idOrang(w)) : ''}</div>`;
+  return `<div class="doc" style="--rh:${tinggi}mm">${kopHTML(1)}<h2>DAFTAR TANDA TERIMA RAPOR</h2><p>SEMESTER ${esc((s.semester || '').toUpperCase())} TAHUN AJARAN ${esc(s.tahunAjaran || '')}</p>
+    <table class="inf"><tr><td>Kelas</td><td>:</td><td>${esc(kelas)}</td></tr><tr><td>${sebut}</td><td>:</td><td>${esc(w.nama) || titik(50)}</td></tr><tr><td>Jumlah siswa</td><td>:</td><td>${list.length} orang</td></tr></table>
+    <table class="grid" style="margin-top:4mm"><thead><tr><th style="width:10mm">No</th><th>Nama Siswa</th><th style="width:50mm">Nama Orang Tua / Wali</th><th style="width:25mm">Tanggal Ambil</th><th style="width:36mm">Tanda Tangan</th></tr></thead><tbody>
+    ${list.map((y, i) => `<tr style="height:var(--rh)"><td style="text-align:center">${i + 1}</td><td>${baris1(y.nama, 11, 54, FONT_DOK)}</td><td></td><td></td><td style="padding-left:${i % 2 ? 15 : 2}mm">${i + 1}.</td></tr>`).join('')
+      || '<tr><td colspan="5" style="text-align:center;height:20mm">Belum ada siswa di kelas ini.</td></tr>'}
+    </tbody></table>
+    <div class="sgn">${Ck.rpKepsek ? kepsek : '<div></div>'}${wali}</div></div>`;
+}
 function ckTerima() { const k = daftarKelas(); return Ck.tkKelas && k.includes(Ck.tkKelas) ? [Ck.tkKelas] : k; }
 function terimaHTML(kelas) {
   const s = DB.set, ix = IX(), w = waliData()[kelas] || {}, sebut = Ck.sebutan, ph = PAPER[Ck.kertas][1];
@@ -254,6 +270,15 @@ Pages.cetak = {
         <label class="fld"><span>Mulai cetak dari kotak ke-</span><select class="in" data-ch="ckMulai">${opts(Array.from({ length: per }, (_, i) => [i + 1, i + 1 === 1 ? '1 (kertas baru)' : String(i + 1)]), Ck.mulai)}</select><small>Pakai kertas kartu yang sebagian sudah terpakai: kotak sebelumnya dibiarkan kosong. Urutan kotak dari kiri ke kanan, lalu ke bawah.</small></label>`; })() : ''}
         ${sel('Urutan cetak', 'urut', [['no', 'Nomor ujian'], ['kelas', 'Kelas, lalu nama']], Ck.urut, 'data-ch="ckSet"')}`;
       info = `<b>${n}</b> kartu · <b>${Math.ceil(ckSlot(list, per).length / per) * (n ? 1 : 0)}</b> lembar ${t.kertas}` + (!DB.peserta.length && n ? '<div class="note wa" style="margin-top:10px">' + ic('alert') + '<span>Peserta belum dibagi ke ruang — kartu akan tercetak tanpa nomor ujian.</span></div>' : '');
+    } else if (tab === 'rapor') {
+      const list = ckTerima(), W = waliData(), kosong = list.filter(k => !(W[k] || {}).nama); n = list.length;
+      opsi = `<div class="fld"><span>Ukuran kertas</span><span class="seg">${['A4', 'F4'].map(k => `<button class="${Ck.kertas === k ? 'on' : ''}" data-act="ckKertas" data-v="${k}">${k}</button>`).join('')}</span></div>
+        <label class="fld"><span>Kelas</span><select class="in" data-ch="ckSet" name="tkKelas">${opts(kelas, Ck.tkKelas, 'Semua kelas (satu halaman per kelas)')}</select></label>
+        <div class="fld"><span>Penanda tangan</span><span class="seg">${['Wali Kelas', 'Guru Kelas'].map(k => `<button class="${Ck.sebutan === k ? 'on' : ''}" data-act="ckSebutan" data-v="${k}">${k}</button>`).join('')}</span></div>
+        <label class="row" style="gap:8px;font-weight:500;margin-bottom:14px"><span class="sw"><input type="checkbox" data-ch="rpKepsek" ${Ck.rpKepsek ? 'checked' : ''}><i></i></span>Tampilkan tanda tangan Kepala Sekolah</label>
+        <button class="btn" style="width:100%;margin-bottom:14px" data-act="waliAtur">${ic('users')} Atur Data Wali / Guru Kelas</button>
+        ${kosong.length ? `<div class="note wa" style="margin-bottom:14px">${ic('alert')}<span>${kosong.length} kelas belum diisi nama ${Ck.sebutan.toLowerCase()} (${esc(kosong.slice(0, 4).join(', '))}${kosong.length > 4 ? ', …' : ''}). Kolom nama akan dicetak titik-titik.</span></div>` : ''}`;
+      info = `<b>${n}</b> daftar tanda terima rapor (satu per kelas) · kolom nama orang tua, tanggal, dan tanda tangan diisi tangan`;
     } else if (tab === 'terima') {
       const list = ckTerima(), W = waliData(), kosong = list.filter(k => !(W[k] || {}).nama); n = list.length;
       opsi = `<div class="fld"><span>Ukuran kertas</span><span class="seg">${['A4', 'F4'].map(k => `<button class="${Ck.kertas === k ? 'on' : ''}" data-act="ckKertas" data-v="${k}">${k}</button>`).join('')}</span></div>
@@ -291,7 +316,7 @@ Pages.cetak = {
     }
     el.innerHTML = `
       <div class="ph"><div><h1>Cetak Dokumen</h1><p>Pilih dokumen dan cakupannya. Di dialog cetak, pilih printer atau <b>Simpan sebagai PDF</b>, skala 100%, dan matikan "Header dan footer".</p></div></div>
-      <div class="tabs">${[['kartu', 'Kartu Sumatif'], ['terima', 'Daftar Terima Kartu'], ['hadir', 'Daftar Hadir'], ['berita', 'Berita Acara']].map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-act="ckTab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>
+      <div class="tabs">${[['kartu', 'Kartu Sumatif'], ['terima', 'Daftar Terima Kartu'], ['rapor', 'Tanda Terima Rapor'], ['hadir', 'Daftar Hadir'], ['berita', 'Berita Acara']].map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-act="ckTab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>
       <div class="g g-12" style="align-items:start"><div class="card">${opsi}
           <div style="padding:12px 0;border-top:1px solid var(--bd);margin-top:4px">${info}</div>
           <button class="btn pri" style="width:100%" data-act="ckCetak" ${n ? '' : 'disabled'}>${ic('printer')} Cetak / Simpan PDF</button></div>
@@ -306,6 +331,11 @@ function ckPreview() {
     p.style.cssText = `width:${d.pw}mm;height:${d.ph}mm;padding:${t.L.margin}mm`;
     const isi = () => { p.innerHTML = semua.length ? lembarKartu(t, slot) : emptyBox(Ck.scope === 'pilih' ? 'Belum ada siswa dipilih' : 'Tidak ada siswa pada cakupan ini', Ck.scope === 'pilih' ? 'Cari lalu centang siswa yang kartunya akan dicetak ulang.' : ''); cetakFit(); };
     isi(); if (t.L.showFoto) Foto.ensure(list).then(() => { if (p.isConnected && Ck.tab === 'kartu') isi(); });
+  } else if (Ck.tab === 'rapor') {
+    const [pw, ph] = PAPER[Ck.kertas], k = ckTerima()[0];
+    p.style.cssText = `width:${pw}mm;min-height:${ph}mm;padding:${DOC_MARGIN}`;
+    p.innerHTML = k ? pasHalaman(raporHTML(k), Ck.kertas) : emptyBox('Belum ada data siswa');
+    cetakFit();
   } else if (Ck.tab === 'terima') {
     const [pw, ph] = PAPER[Ck.kertas], k = ckTerima()[0];
     p.style.cssText = `width:${pw}mm;min-height:${ph}mm;padding:${DOC_MARGIN}`;
@@ -339,11 +369,13 @@ Act.baTgl = t => { Ck.baTgl = t.dataset.v; ckSimpan(); rerender(); };
 Act.baThn = t => { Ck.baThn = t.dataset.v; ckSimpan(); rerender(); };
 On.baThnIsi = debounce(t => { const v = t.value.replace(/\D/g, '').slice(0, 4); Ck.baThnIsi = v; if (!v || v.length === 4) { ckSimpan(); ckPreview(); } }, 300);
 On.baHuruf = t => { Ck.baHuruf = t.checked; ckSimpan(); ckPreview(); };
+On.rpKepsek = t => { Ck.rpKepsek = t.checked; ckSimpan(); ckPreview(); };
 Act.ckSebutan = t => { Ck.sebutan = t.dataset.v; ckSimpan(); rerender(); };
 Act.ckPengawas = t => { Ck.nPengawas = +t.dataset.v; ckSimpan(); rerender(); };
 On.ckKepsek = t => { Ck.baKepsek = t.checked; ckSimpan(); rerender(); };
 On.ckSet = t => { Ck[t.name] = t.value; if (t.name === 'tgl') Ck.mapel = ''; rerender(); };
 Act.ckCetak = async t => {
+  if (Ck.tab === 'rapor') { printDoc(ckTerima().map(k => pasHalaman(raporHTML(k), Ck.kertas)), Ck.kertas, DOC_MARGIN); return; }
   if (Ck.tab === 'terima') { printDoc(ckTerima().map(k => pasHalaman(terimaHTML(k), Ck.kertas)), Ck.kertas, DOC_MARGIN); return; }
   if (Ck.tab !== 'kartu') { const list = ckSesi(); printDoc(list.map(x => pasHalaman((Ck.tab === 'hadir' ? daftarHadirHTML : beritaAcaraHTML)(x), Ck.kertas)), Ck.kertas, DOC_MARGIN); return; }
   const tpl = ckTemplat(), list = ckSiswa(), per = tpl.cols * tpl.rows, pages = [];
